@@ -97,7 +97,10 @@ fn many_blocks_match_expansion() {
     let st = acc.stats();
     assert_eq!(st.count, 14080);
     assert_eq!(st.spans, 5998);
-    assert_eq!(st.count, want.iter().map(|b| b.count_ones() as u64).sum::<u64>());
+    assert_eq!(
+        st.count,
+        want.iter().map(|b| b.count_ones() as u64).sum::<u64>()
+    );
     assert_eq!(st.spans, spans_of(extent, &want));
     let mut buf = vec![0u8; want.len()];
     acc.snapshot(&mut buf).unwrap();
@@ -128,14 +131,24 @@ fn rejects_bad_input_and_stays_usable() {
     let mut acc = BitUnion::new(extent).unwrap();
     let (off, bits, nbits) = blocks[0].clone();
     assert_eq!(acc.or_block(off, &bits, 0).unwrap_err(), Error::BadBlock);
-    assert_eq!(acc.or_block(off, &bits[..bits.len() - 1], nbits).unwrap_err(), Error::BadBlock);
+    assert_eq!(
+        acc.or_block(off, &bits[..bits.len() - 1], nbits)
+            .unwrap_err(),
+        Error::BadBlock
+    );
     let mut bad_tail = bits.clone();
     let last_idx = bad_tail.len() - 1;
     bad_tail[last_idx] |= 0x80;
     if nbits & 7 != 0 {
-        assert_eq!(acc.or_block(off, &bad_tail, nbits).unwrap_err(), Error::BadTail);
+        assert_eq!(
+            acc.or_block(off, &bad_tail, nbits).unwrap_err(),
+            Error::BadTail
+        );
     }
-    assert_eq!(acc.or_block(extent - 2, &bits, nbits).unwrap_err(), Error::OutOfRange);
+    assert_eq!(
+        acc.or_block(extent - 2, &bits, nbits).unwrap_err(),
+        Error::OutOfRange
+    );
     assert_eq!(acc.union_count(), 0);
     let st = acc.stats();
     assert_eq!(st.count, 0);
@@ -148,14 +161,25 @@ fn rejects_bad_input_and_stays_usable() {
         acc.or_block(*off, bits, *nbits).unwrap();
     }
     let want = expand(extent, &blocks);
-    assert_eq!(acc.stats().count, want.iter().map(|b| b.count_ones() as u64).sum::<u64>());
+    assert_eq!(
+        acc.stats().count,
+        want.iter().map(|b| b.count_ones() as u64).sum::<u64>()
+    );
 }
 
 #[test]
 fn empty_union_is_zero() {
     let acc = BitUnion::new(64).unwrap();
     let st = acc.stats();
-    assert_eq!(st, q25_bit_union::Stats { count: 0, spans: 0, first_set: 0, last_set: 0 });
+    assert_eq!(
+        st,
+        q25_bit_union::Stats {
+            count: 0,
+            spans: 0,
+            first_set: 0,
+            last_set: 0
+        }
+    );
     let mut buf = vec![0u8; 8];
     acc.snapshot(&mut buf).unwrap();
     assert_eq!(buf, vec![0u8; 8]);
@@ -177,7 +201,10 @@ fn throughput_beats_per_bit_expansion() {
     black_box(checksum);
     let dt_naive = t0.elapsed();
 
-    assert_eq!(st.count, buf.iter().map(|b| b.count_ones() as u64).sum::<u64>());
+    assert_eq!(
+        st.count,
+        buf.iter().map(|b| b.count_ones() as u64).sum::<u64>()
+    );
     assert!(dt_impl.as_millis() < 400, "too slow: {:?}", dt_impl);
     assert!(
         dt_impl * 4 <= dt_naive + Duration::from_millis(1),
