@@ -1,0 +1,85 @@
+# -*- coding: utf-8 -*-
+"""行为验收：与只读参照一致、非法输入被拒、资源与耗时。"""
+import base64
+import json
+import sys
+import time
+import tracemalloc
+
+import cases
+import core
+
+# -*- coding: utf-8 -*-
+import base64
+
+
+def _canon(x):
+    """把任意返回值折叠成可比较的 JSON 结构。"""
+    if isinstance(x, (bytes, bytearray, memoryview)):
+        return {"b": base64.b64encode(bytes(x)).decode("ascii")}
+    if isinstance(x, dict):
+        return {"d": [[str(k), _canon(v)] for k, v in sorted(x.items())]}
+    if isinstance(x, (list, tuple)):
+        return {"l": [_canon(v) for v in x]}
+    if isinstance(x, float):
+        return {"f": repr(x)}
+    if isinstance(x, int):
+        return {"i": int(x)}
+    return {"s": str(x)}
+
+
+_GOLD = json.loads(base64.b64decode("eyJtMSI6eyJkIjpbWyJiaXRzIix7ImIiOiJBTGlqbFUwSXNYSTV2UC8vLy8vZi8vLy8vWVdqOXYrLy8vLy8vLy8vLy8vLy8zLy8vLy8vLy8vLy8vLy8vLzkvLy8vL3o3Ly9mLy83Ly8vMy92Ly8vKy83Ly8vLy8rLy8vLy8vLy8vLy8vLy8vLy8vLy8vZi8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8zLy8vLy8vLy8vLy8vLy8vZisvLy8vLy8vLy8vLy8vLy8vLy8vLy83di8vKy8vLy8vLy8vKy8vLysvLy8vMy8vLy8vLy8vLy8vdi8vLy8vKy9yMy8vL2YvLy8zLy9mLy8vLy8vLy8vLy8vLy8vdi8zLy85L2YvLy8vLzc5LysvLy9mLy8vdS8vLy8vLysvLy8vLy8vLy9mL2YvLy8vLy8vLy8vdi8vLy8vLy8vLy8vMy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLysvLzcvLzMvLzMvLy8vLy8vLy8vLy8vdi8vKy8vLy8vLy8vLy8vLy8zLy8vLy8vLy8vLy8vLy8vdi8vLy8vMy85Ly8vLy8vLy8vLy92LzlQKzJ6ZVgvM2VyMy85KysvWmNDL2YrSkg0OTkzNy8vLy8vLy8vLyszLysvLy8vLy8vdi8vLy8vLy8vLy8vLy8vLzkvLysvdi8vLy8vLy8vLy8vLy8vLy8vLy83Ly8rLy8vLzdmL3Z2Ny84ei85LysvLzMvLy8vMi8vTC95dHU1OTVmMjc2MjIrLzdiL2IvOTcvdi8vMy92KzMvLzkvZi8vOS8vLy92Ly8vbi8vLys3LzN2OU4zLy81LzcvLzMvLzl2L3YvOS8vLy8vLy8vLy8vLy8rdjNyN1h1LzMvLy8rNy9yZi8vOS85UC8vZjlzNy92K2YvLy8zLy8zL1AvLzUvOGYvKy8vLy83Zi8vLy8vLzMvLy8vLzkvZjMvdmYvZlc5KytmOWU4a25qL3ZMSHhlMVB1aGxIaVVmWGIrL3ZmLy9mZi8vKy8vLy8vLy92Ly8vLy8vM2UvLy8vLy8vLy8vLy8vMy9mLy8vLy8vLy8vLy8vLzhzcysvbit4Ry84dXo3Lyt2Ly8vLy8vLy8vLzcvLy8vLy8vMy8zLy9mLy8vLy83L3Z4Ly8yL3l2U1B3RUFBQUFBOURlU0lpNG9KTjlydU5YL04vNy85NzcvLzcvLzMvLy91Ly85Ly8vLzMvLy8vLy8vLy8vLy8rLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vKy8vLy8vLy8vLy8vLy8vZi8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vdi8vLy85Ly8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vK2YvLy8vLy8vLy8vLy8vLy8vLy8vMy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy85Ly8vL3YvLy8vL3Y2dmYzZjMvLy8vL2wvLzkveis3ZzdyUFV6OC9PMDAzZnYzMm44L3VmLys3Ly9iZHQ5OTEvKy8rei8vNy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vKy8vLy8vLy8vLy92Ly8vLy8vLy8vLy8vKy8vMzMvOC8vLy8vLy8vLy8vLy8vLy85Ly8vLy8vLy8vLy8vci8vcjdseTN1Ly9QLy8vdS8vMy8vK3YvLy8vLy8vLy83L3Y4cGp6bWJmOVpUanlmNklEQUFBd2FNd0lYdS92NU4wSkRCd2pBQUFBQUFBQWpqdVF2UFY5dnYzLy8yZnUvLy8vLy8vLy8vMy8rLzcvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vKy8vLy8vLy8vLy8vLy8vLy81Ly8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vOS8vLy8vLy8vLzkvLzU3Ky8vOS8vLy8vOS92Ly8vLy8vLy8vZjMrLzBBUi8vZTMveGQvZjN6OS8vLy8vLy8vLy8vLy8vdi8vLy8vOS8vOVZnUVpnOHZrQkFBQUFBQUJnMnhYZjRQN3FkNU9VMC84Q0FBQUEifV0sWyJjb3VudCIseyJpIjo4NzE1fV0sWyJleHRlbnQiLHsiaSI6OTcxOX1dLFsicm93cyIseyJsIjpbeyJpIjo5MjF9LHsiaSI6NzEzfSx7ImkiOjk3NH0seyJpIjo0NzJ9LHsiaSI6Mjk0fSx7ImkiOjY4Nn0seyJpIjo2Mjl9LHsiaSI6MzY2fSx7ImkiOjMyNH0seyJpIjo5NDJ9LHsiaSI6MzQxfSx7ImkiOjYwMH0seyJpIjo0NTl9LHsiaSI6NDc0fSx7ImkiOjQwNH0seyJpIjoxMTZ9XX1dLFsic3BhbnMiLHsiaSI6NTU1fV1dfSwibTIiOnsiZCI6W1siYml0cyIseyJiIjoiQUFBQUFBQ1FlMzcvLy9mL2YvOS8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy85LzcvLy8vLy8vLy8vLy8vLy8vLy8vLy8rLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vMy8vLy8vLy8vLy8vNy8vLy8vLy8vLy8vLy8vNy8vLy8vLy8vLysvLy84Ly8rdS8vMy8vLy8vLy8vZnYvLy8vLy8vLzcvLy8vNy83Ly8vLy8vKzQvL3YvLy8rLy8rL3Q5dWYzdmYvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLzcvLy8vL2YvLy8zLy8vLy8vLy8vLy8vLy8vLy8vMC9iLzczLy8vLzMvLy8vLy8vNi9qZnJ2ZTc3Ly82L0FRQUFBQUFBNUhBa1B4OC82dmIvLy8vLy83Ly8vOS8vNy8vLy8vLy8vLy8rLy8vLy8vLy8vLy8vNy9tMzM3LzMrcjk5Ly8vLysvLy8vLy8vLy9mL24vLzEvMS91L3YvLy8vLy8vLy8vLy9mLy8vLy8vLzMvLy8vL2YvZi8vLy83L3YvLy8vZi8vLzIvLy92di8vKy8vdi8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vKy8vLy8vLy8vLy8vLysvLy8vOS8vLy8vLy8vLy8vLy8vLy8vLysvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLzE3Ky8vLy8rLy9vODcrTmtrREFLWTdYZW05LzN1OC85OS85Ly8vL3ZmOXYvN2QvLy83Ly92Ly8vLy8vdi8vZjdmLy9mLy8zMy8vdi8vLy8vLy9QOS8vdi92L24vOS8vLzcvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLzcvLy8vLy8vLy8vLzkvLy8vdi8vLy8vLy8vLy8vLy8vdi8vYi8vLy83Ly9mLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy92Ly8vLy8vLy8vLy8vLy8vLy8vLzkvLy8vLy8vLy8vLzkvLzMvLy8vLy8vLy8vLzl2Ly8vL3g5di8vMy8vLy8vLy8vLysvLy8vLy8vLysvNy8vLy8vLy8vLy8vL3Yvdi8vLy8vLy8vLy8vLy8vLy8vLy8vLzcvLys3Ly82Ly92Ly8vL3YvLy8vLy8vLy8vLy8vOS8vdi8vdC8zLy8vLy8vLy8vL2YvLy8vLy8vLy8vLy8vLy8vLzMvLy8vLy8vLy8vMy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vOS8vLy8vLzMvMy8vLy8vLy8vLy8vLzcvLy8vLy8vLy85Ly8vNy8vLy8vLzcvOS8vdi83Ly8vLzEvK1g5Ly8vNzlyNi92Ny8zL3p2NzBBQUFDSUx3Q0U1Ly96Ky8rYS92L2Y5Ly8vLy8rWC8vLy8vZi8vLy8vLy8vLy8vLy8vL2YvLy8vL3YvLy8vLy8vZmYvLy8vLy8vLy8rLy8rLy83Ly8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy83Ly8vLy8vLy8vLy8vLy8vLy8vLy8vOS92Ly8vLy8vLy8vLy9mLy8zLysvLy85WC8zLzMvL2Q5Ly8vLy8vLy8vLy8vLy8vLy8vLzMvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLzkvLy8vLy8vLzkvL3YvZi8vLy8vLy8vL2YvLy8vLy8vLy8vLy8zLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLysvLy8vLy8vLy8vLy8vZi92Ly8vKy8vLy8vLy8vLy8vLy8vLy8vLy8vL2YvLy8vKy8vLy8vLy8vLy8zLy8vMS8vLy8vLy8vMzNOOS8vL2YvNXZ5Ly8vLy8vLy8vOS8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vL1grLy8vLy91Ky8zLy8vLy8vLzcvLy8vLy8vLy9mKy92WC9mLzFmcmZiLy8vL2UrNy8vLy8vLy9aazc3Ni82Ly8vdi8vLy8vLy8vLy8vLy8vLy8vNy8vLy8vLy8vLy8vLy8vLy8vLy8vLy85LzN2Ly8vLy8vOTkvLy8vLy8vLy8vLy8vLy8vLy8vLy8vL2YvLy8vLy8vLy8vLzkvLy8vKy8vLy8vLy8vLy8vLy8vLy8vLy8vMy8vLy8vLy8vLy8vLy8vLy8vL2YvLy8vLy8vOWIvdi8vZi8vLzkvLy8vLysvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vKy8vLzcvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy9mLy8vLy8vLy8vL2EvNysvLy8vLy82Ly8vLy92Ly8vdi8vLy83OVgvLy83Ly8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy96Ly8vZjEvLy8vdi8vLy8vLy9mLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vdi8vLy85Ly8vLy8vK3Z6Ly8vLy8vLy83L2YvLy8vLzMvLy8vLy8vLy9mLy8vLy8vLy8vLzcvLy8vLy8vZjkvLy8vdi8vLy8vLy8vL2IvNy8rKy8wbjNldjMrdC8vKy9pekk3eUFSd0JnQUEifV0sWyJjb3VudCIseyJpIjoxMzM0OX1dLFsiZXh0ZW50Iix7ImkiOjE0MDExfV0sWyJyb3dzIix7ImwiOlt7ImkiOjg5NH0seyJpIjoyMjR9LHsiaSI6NjcyfSx7ImkiOjI4Nn0seyJpIjoxODR9LHsiaSI6NTYxfSx7ImkiOjE2OH0seyJpIjo5MDN9LHsiaSI6ODM5fSx7ImkiOjkzNn0seyJpIjozMjV9LHsiaSI6NDY1fSx7ImkiOjg0OH0seyJpIjo5ODF9LHsiaSI6OTkyfSx7ImkiOjQyN30seyJpIjo0NDV9LHsiaSI6NTc0fSx7ImkiOjE2MX0seyJpIjo4NjF9LHsiaSI6NDU5fSx7ImkiOjk5fSx7ImkiOjg5Mn0seyJpIjoxNTN9XX1dLFsic3BhbnMiLHsiaSI6NDIzfV1dfSwibTMiOnsiZCI6W1siYml0cyIseyJiIjoiQUFBQUFBQUFBQUFBQUVnVzh5ZlFXOVc3ZDkzdjM3di8vdS8vLy85Ly8vNy8zLy8zLy8vMy8vLzkvZDlmLy8vZjcvLy8vLy8vLzkvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLzMvNy8vLy8vLzkvLy8vLy8vLy8zLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8rL3Q2L2YvLy8rLy8vLy8vLy92Ly8vNi8vLy8vLy8vLy8vLy8vLy8vLy8vNy8vMy8vLzcvLy85djUzenZwLzc4Ly82Ly83LzMvLy85VC8vLy8vLy8vLy8vLzcvNy8vLy85Ly8vLy8vLy8vLy9yLy8vLzd2MzgvZi9QL2ZmK1Z3WE4vKzMzYjkvWDcvLy8vLy8vLzkvdi8rNnAvdi8vZS8vZi8vLy9mbVAvNys3My8vLy8vL2QvY3Zyck1QZS9jOTdySGw1Nzc2UmY4Z0FFZ01Ub3M3b1I3Ky8vMy8vNy8vdi8vLy8vMy80Ly8vLy85L3I5K3A3Ky8rMzV4MS8vKy8vNytuKy9yLy8vLy8vLy8vZi8vLy8vLy8vLy8vLy8vLy83Ly84Ly8vWHYzLy8vLy83Ly8vLy8vL3IvLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLzcvZi9YLy8vdi92NS8vLy8vLy9YLy92Ly8vLy8vLy8vZi8vLy8vKy8vLy85My8rLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vKy8vLy8vL3YvLy8vOS8vLzMvLy8vLy9mLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vL3AvMy8vKy83Ly9zLzcvdjY3Ly8vLy85M3YrLzdiLy8vLzMrOS8vLy8rLy8rLy8vLy8vLy8vMzNmLy8vM1AvdisyZjlldlh2dzMvLy8zci81OTl2LytyOTM3KzJmeisvbk8zNkZxUTRzVW9mdit2dDMvKy8zM2J6dGY5LzMvMy8vLy8vLy8vLzkrLy92Ly8vLy8vLy8vZmQvLzcvLy8vLy8vLy8vLy8vLy82Ly8vLzM4Ly9kLy8vKy8vdi92Ly8vLy8vLy8vNy8vLy85Ny92bjcvLy8vLy8vLy8vZi8vLzMvL1AvUC8vKytYLzM5M3Y5djFkNTMrL1o2anYvNy9QKy8vLy8zL2ZmKy8vLy8vLy8vLy9iL2Zmdi8rZi85LzV2Ly8vdjcvLysvLy8vOS8vLy8vLy8vLy8vLy8vLy81Ly8vLy8vLzk5M08vL2ZuN20vLy92Vi9YVzkvN2ZkdmIxK2U5N2c1QS8vZmYrMzc3LysvL1BQUWJuMy9YLy8vLy8vNzcvL2IvOWYvL1gvZi8vLy8vLy8vLy8vKzkvNy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy83LzkvLy8vLy8vLy8vNy8vL3IvLy9kL09sMzFmNy8zOTMvLzcvL3NmMFIvUDV4Z0haMWxsN0JYMGN6NVc2d09LalRic1R2di92K2Z2Ly82LzcrcDQ5K3YvLysvLy8vLy8vMy8vLy8vLy8vLzMvLy8vLy8vLy92Ly8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8vLy8rLy8vLy8vLzcvLy85L3YvMy9xN1gzLy8vLzcrdi8vLy8vKy82Lzk3Ly8vNy8zdS8vLy8vLy8vLy8vLy8vLzcvYzF0Ly8vLy9mLy8vLy8vLzUxMysvOWYrLzYvL2QycmQvdlAzbDVmZno3UFVJcUFBRGc1MDd0MmYvOWYvYS8vZjU2OVhyMy85Ly85LyszLy92Lyt4WUEifV0sWyJjb3VudCIseyJpIjo3MzczfV0sWyJleHRlbnQiLHsiaSI6ODMyNn1dLFsicm93cyIseyJsIjpbeyJpIjo3ODV9LHsiaSI6ODgwfSx7ImkiOjY5OX0seyJpIjo0MTB9LHsiaSI6MTU5fSx7ImkiOjYxN30seyJpIjo1NzB9LHsiaSI6NTMyfSx7ImkiOjY1N30seyJpIjo4MDR9LHsiaSI6NDEwfSx7ImkiOjg1MH1dfV0sWyJzcGFucyIseyJpIjo2MzF9XV19fQ==").decode("utf-8"))
+_ENTRY = getattr(core, "merge_masks")
+
+
+def _call(kwargs):
+    return _ENTRY(**kwargs)
+
+
+def main():
+    bad = []
+    nvar = 0
+    for name in cases.NAMES:
+        want = _GOLD[name]
+        if _canon(_call(cases.build(name))) != want:
+            bad.append("case:" + name)
+        for i, var in enumerate(cases.variants(name)):
+            nvar += 1
+            if _canon(_call(var)) != want:
+                bad.append("var:%s:%d" % (name, i))
+    for name in sorted(cases.BAD):
+        try:
+            _call(cases.BAD[name]())
+        except ValueError:
+            pass
+        except Exception as exc:            # noqa: BLE001
+            bad.append("raised:%s:%s" % (name, type(exc).__name__))
+        else:
+            bad.append("accepted:" + name)
+    first = cases.NAMES[0]
+    if _canon(_call(cases.build(first))) != _GOLD[first]:
+        bad.append("after-reject")
+    budget = cases.BUDGET
+    kwargs = cases.build(budget["case"])
+    tracemalloc.start()
+    _call(kwargs)
+    tracemalloc.stop()
+    tracemalloc.start()
+    tracemalloc.reset_peak()
+    t0 = time.perf_counter()
+    _call(kwargs)
+    dt = time.perf_counter() - t0
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    if peak > budget["peak"]:
+        bad.append("peak:%d>%d" % (peak, budget["peak"]))
+    if dt > budget["seconds"]:
+        bad.append("slow:%.3f>%.3f" % (dt, budget["seconds"]))
+    if bad:
+        print("FAIL " + " ".join(bad[:8]))
+        sys.exit(1)
+    print("OK cases=%d vars=%d bad=%d peak=%dB %.3fs" % (len(cases.NAMES), nvar, len(cases.BAD), peak, dt))
+
+
+if __name__ == "__main__":
+    main()
